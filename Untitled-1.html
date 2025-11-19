@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>美食目標鎖定 - 射擊模式</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 設置全局字體和背景 - 街機風格：深色、高對比 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121212; /* 極深色背景 */
+            color: #e0e0e0; /* 淺灰色文字 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 應用程式主容器樣式 - 黑暗科技感 */
+        #app-container {
+            background-color: #1e1e1e;
+            border-radius: 10px;
+            border: 2px solid #00ff84; /* 霓虹綠邊框 */
+            box-shadow: 0 0 20px rgba(0, 255, 132, 0.4), 0 0 5px #00ff84;
+            max-width: 800px;
+            width: 100%;
+            padding: 25px;
+            display: grid;
+            gap: 20px;
+            grid-template-areas:
+                "title"
+                "arena"
+                "result"
+                "controls"
+                "options";
+            grid-template-rows: auto 1fr auto auto auto;
+        }
+
+        /* 射擊目標區域 - 卡片容器 */
+        #card-arena {
+            grid-area: arena;
+            min-height: 300px;
+            background-color: #000000; /* 模擬遊戲畫面 */
+            border: 3px solid #ff004c;
+            border-radius: 5px;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            align-content: start;
+            justify-content: center;
+            box-shadow: inset 0 0 10px rgba(255, 0, 76, 0.5);
+        }
+
+        /* 卡片/目標 樣式 */
+        .food-target {
+            background-color: #333;
+            border: 2px solid #00ff84;
+            border-radius: 5px;
+            padding: 10px;
+            height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            user-select: none;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 10px rgba(0, 255, 132, 0.3);
+        }
+
+        .food-target:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(0, 255, 132, 0.7);
+        }
+
+        /* 射擊前的標誌 */
+        .target-icon {
+            font-size: 2.5rem;
+            color: #ff004c;
+            text-shadow: 0 0 5px #ff004c;
+            transition: transform 0.3s;
+        }
+        
+        .food-target:hover .target-icon {
+            transform: rotate(10deg) scale(1.1);
+        }
+
+        /* 射擊後的樣式 */
+        .food-target.hit {
+            background-color: #55001a;
+            border-color: #ff004c;
+            box-shadow: 0 0 20px #ff004c;
+            transform: scale(1.1) rotateZ(1deg);
+            pointer-events: none; /* 射擊後不可點擊 */
+            animation: hit-shake 0.3s ease-in-out;
+        }
+
+        .food-target.miss {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        /* 文字內容 - 預設隱藏或風格化 */
+        .food-target-name {
+            font-weight: 700;
+            font-size: 1.25rem;
+            opacity: 0; /* 初始隱藏 */
+            color: white;
+            text-shadow: 0 0 5px white;
+            margin-top: 5px;
+        }
+
+        .food-target.hit .food-target-name {
+            opacity: 1; /* 射中後顯示 */
+            transition: opacity 0.5s 0.2s;
+            color: var(--target-color); /* 使用變數設置顏色 */
+        }
+        
+        @keyframes hit-shake {
+            0%, 100% { transform: scale(1.1) translate(0, 0); }
+            20%, 60% { transform: scale(1.1) translate(-2px, -2px); }
+            40%, 80% { transform: scale(1.1) translate(2px, 2px); }
+        }
+
+        /* 按鈕基本樣式 - 街機按鈕 */
+        .btn {
+            padding: 15px 25px;
+            font-weight: 900;
+            border-radius: 5px; /* 方正 */
+            transition: all 0.1s ease-in-out;
+            cursor: pointer;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        /* 主要按鈕樣式 - 重置/重新開始 */
+        #reset-button {
+            background-color: #00ff84; /* 霓虹綠 */
+            color: #121212;
+            border: 2px solid #00cc66;
+            box-shadow: 0 6px 0 #00cc66;
+        }
+        #reset-button:hover {
+            background-color: #00cc66;
+            transform: translateY(2px);
+            box-shadow: 0 4px 0 #00994d;
+        }
+
+        /* 結果顯示樣式 - 數位螢幕 */
+        #result-display {
+            grid-area: result;
+            min-height: 90px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border-radius: 5px;
+            background-color: #000000;
+            padding: 15px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #00ff84;
+            border: 2px solid #00ff84;
+            text-shadow: 0 0 8px rgba(0, 255, 132, 0.8);
+        }
+
+        /* 列表樣式 - 數據面板 */
+        #options-list {
+            grid-area: options;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #444;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .option-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px dashed #444;
+        }
+
+        .delete-btn {
+            background-color: #ff004c;
+            color: white;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            line-height: 1;
+            transition: background-color 0.2s;
+            box-shadow: 0 0 5px rgba(255, 0, 76, 0.5);
+        }
+        .delete-btn:hover {
+            background-color: #cc003c;
+            box-shadow: 0 0 10px rgba(255, 0, 76, 0.8);
+        }
+        
+        /* 響應式調整 */
+        @media (min-width: 600px) {
+            #app-container {
+                grid-template-areas:
+                    "title title"
+                    "arena options"
+                    "result options"
+                    "controls options";
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <h1 class="text-3xl font-extrabold text-center mb-4 text-white col-span-full" style="text-shadow: 0 0 10px #00ff84; grid-area: title;">
+        💥 [美食射擊] 目標選擇系統 🕹️
+    </h1>
+
+    <!-- 射擊目標卡片區域 -->
+    <div id="card-arena">
+        <!-- 卡片由 JavaScript 填充 -->
+    </div>
+
+    <!-- 結果顯示區 -->
+    <div id="result-display">
+        [系統啟動] 請射擊一個目標以決定補給！
+    </div>
+
+    <!-- 控制區 -->
+    <div id="controls" class="flex flex-col space-y-3">
+        <button id="reset-button" class="btn">重新部署目標</button>
+
+        <div class="flex space-x-2">
+            <input type="text" id="new-option-input" placeholder="新增戰鬥補給 (例如: 壽司)"
+                   class="flex-grow p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-[#333] text-[#00ff84] border-[#00cc66]">
+            <button id="add-option-button" class="btn bg-[#4f7bff] hover:bg-[#3b5fcc] shadow-md shadow-[#3b5fcc]/50">
+                新增目標
+            </button>
+        </div>
+    </div>
+
+    <!-- 選項列表 -->
+    <div class="p-3 rounded-xl" style="grid-area: options;">
+        <h2 class="text-xl font-semibold mb-3 text-white" style="text-shadow: 0 0 5px #ff004c;">數據面板 (最少 2 個):</h2>
+        <ul id="options-list" class="space-y-1">
+            <!-- 選項將由 JavaScript 填充 -->
+        </ul>
+    </div>
+</div>
+
+<script>
+    // 全局變數
+    let options = [
+        { name: "火力全開 (烤肉)", color: "#FF5733" }, 
+        { name: "潛行任務 (壽司)", color: "#33FF57" }, 
+        { name: "重型裝甲 (漢堡)", color: "#3357FF" }, 
+        { name: "毒氣區 (麻辣鍋)", color: "#FF33A1" }, 
+        { name: "資源回收 (清粥)", color: "#FFFF33" }, 
+        { name: "基地補給 (麵食)", color: "#8833FF" }, 
+    ];
+    let isGameActive = true; 
+
+    // DOM 元素
+    const cardArena = document.getElementById('card-arena');
+    const resultDisplay = document.getElementById('result-display');
+    const optionsList = document.getElementById('options-list');
+    const newOptionInput = document.getElementById('new-option-input');
+    const addOptionButton = document.getElementById('add-option-button');
+    const resetButton = document.getElementById('reset-button');
+    const neonColors = ["#FF33A1", "#33FF57", "#3357FF", "#FFC733", "#33FFF6", "#FF5733", "#FF66C4", "#66FF66", "#66C4FF"];
+
+    // 輔助函數：Fisher-Yates 洗牌算法
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // 渲染目標卡片
+    function renderCards() {
+        if (options.length < 2) {
+            cardArena.innerHTML = '<p class="text-red-500 text-center col-span-full mt-10">[警告] 目標數據不足，請新增更多補給。';
+            return;
+        }
+        
+        // 洗牌並清除舊卡片
+        const shuffledOptions = shuffleArray([...options]);
+        cardArena.innerHTML = '';
+        
+        shuffledOptions.forEach((option, index) => {
+            const card = document.createElement('div');
+            card.className = 'food-target';
+            card.setAttribute('data-name', option.name);
+            card.setAttribute('data-color', option.color);
+            card.style.setProperty('--target-color', option.color); // 設置 CSS 變數
+            
+            card.innerHTML = `
+                <span class="target-icon">🎯</span>
+                <span class="food-target-name">${option.name}</span>
+            `;
+            
+            // 綁定射擊事件
+            if (isGameActive) {
+                card.addEventListener('click', handleShot);
+            } else {
+                card.classList.add('miss'); // 遊戲結束時顯示為未命中
+            }
+
+            cardArena.appendChild(card);
+        });
+    }
+
+    // 處理射擊/點擊事件
+    function handleShot(event) {
+        if (!isGameActive) return;
+
+        const hitCard = event.currentTarget;
+        const resultName = hitCard.getAttribute('data-name');
+        const resultColor = hitCard.getAttribute('data-color');
+        
+        // 1. 鎖定結果
+        isGameActive = false;
+        
+        // 2. 顯示結果
+        resultDisplay.innerHTML = `
+            <span class="text-3xl font-extrabold text-[#ff004c]">
+                [目標鎖定成功]
+            </span>
+            <div class="text-5xl font-extrabold mt-2 p-1 rounded-md bg-[#121212] shadow-2xl" style="color: ${resultColor}; text-shadow: 0 0 15px ${resultColor};">
+                ${resultName}
+            </div>
+            <span class="text-xs text-gray-400 mt-1">[請按下重新部署目標開始下一輪...]</span>
+        `;
+
+        // 3. 更新所有卡片狀態
+        cardArena.querySelectorAll('.food-target').forEach(card => {
+            card.removeEventListener('click', handleShot);
+            if (card === hitCard) {
+                card.classList.add('hit');
+            } else {
+                card.classList.add('miss');
+                // 即使未命中，也顯示結果 (可選，讓玩家知道其他選項是什麼)
+                card.querySelector('.food-target-name').style.opacity = 1;
+                card.querySelector('.food-target-name').style.color = '#777';
+                card.querySelector('.target-icon').style.opacity = 0;
+            }
+        });
+    }
+
+    // 更新選項列表 UI
+    function renderOptionsList() {
+        optionsList.innerHTML = '';
+        options.forEach((option, index) => {
+            const li = document.createElement('li');
+            li.className = 'option-item rounded-lg transition duration-150';
+            li.style.backgroundColor = 'rgba(0, 255, 132, 0.05)';
+            li.innerHTML = `
+                <span class="text-white font-medium" style="color: ${option.color}; text-shadow: 0 0 3px ${option.color};">
+                    ${option.name}
+                </span>
+                <button class="delete-btn" data-index="${index}">
+                    刪除目標
+                </button>
+            `;
+            optionsList.appendChild(li);
+        });
+
+        // 綁定刪除事件
+        optionsList.querySelectorAll('.delete-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const index = parseInt(e.target.dataset.index);
+                deleteOption(index);
+            });
+        });
+        
+        // 確保選項列表更新後，卡片和遊戲狀態正確
+        resetGame(false); // 僅更新卡片，不重設 isGameActive
+    }
+
+    // 刪除選項
+    function deleteOption(index) {
+        options.splice(index, 1);
+        saveAndRedraw();
+    }
+
+    // 新增選項
+    function addOption() {
+        const name = newOptionInput.value.trim();
+        if (name) {
+            const randomColor = neonColors[Math.floor(Math.random() * neonColors.length)];
+            options.push({ name: name, color: randomColor });
+            newOptionInput.value = '';
+            saveAndRedraw();
+        }
+    }
+
+    // 重設遊戲狀態
+    function resetGame(shouldResetActive = true) {
+        if (shouldResetActive) {
+            isGameActive = true;
+            resultDisplay.innerHTML = options.length < 2 
+                ? '<span class="text-red-500">[錯誤] 數據不足！請新增至少 2 個目標。</span>' 
+                : '[系統啟動] 請射擊一個目標以決定補給！';
+        }
+        
+        // 重新渲染卡片
+        if (options.length >= 2) {
+            renderCards();
+        }
+        // 如果不足 2 個選項，會在 renderCards 中顯示錯誤訊息
+        
+        // 確保新增按鈕和輸入框可用
+        addOptionButton.disabled = false;
+        newOptionInput.disabled = false;
+    }
+
+    // 數據持久化 (使用 localStorage 模擬存儲)
+    function saveOptions() {
+        try {
+            localStorage.setItem('foodTargetOptions', JSON.stringify(options));
+        } catch (e) {
+            console.error("無法存儲選項到本地儲存。", e);
+        }
+    }
+
+    function loadOptions() {
+        try {
+            const savedOptions = localStorage.getItem('foodTargetOptions');
+            if (savedOptions) {
+                // 嘗試從舊的 key 遷移 (如果存在)
+                options = JSON.parse(savedOptions);
+            }
+        } catch (e) {
+            console.error("無法從本地儲存加載選項。", e);
+        }
+    }
+
+    function saveAndRedraw() {
+        saveOptions();
+        renderOptionsList();
+        // renderCards() 在 renderOptionsList 中被調用
+    }
+
+    // 啟動應用
+    function initApp() {
+        // 1. 加載數據
+        loadOptions();
+
+        // 2. 初始渲染和狀態設定
+        saveAndRedraw();
+
+        // 3. 綁定事件
+        resetButton.addEventListener('click', () => resetGame(true));
+        addOptionButton.addEventListener('click', addOption);
+        newOptionInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                addOption();
+            }
+        });
+    }
+
+    // 網頁加載完成後執行初始化
+    window.onload = initApp;
+
+</script>
+
+</body>
+</html>
